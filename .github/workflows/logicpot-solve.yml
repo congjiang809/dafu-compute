@@ -1,0 +1,28 @@
+name: logicpot-solve
+on:
+  workflow_dispatch:
+    inputs:
+      budget: {description: solve seconds, default: "240"}
+      initial_submitted: {description: already submitted best, default: "821"}
+  schedule:
+    - cron: "50 23 * * *"
+jobs:
+  solve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - name: specs
+        run: nproc; free -h | head -2; gcc --version | head -1
+      - name: build solver
+        run: gcc -O3 -march=native -o logicpot-ring-pt3 logicpot-ring-pt3.c -lm && ls -la logicpot-ring-pt3
+      - name: agent file from secret
+        env: {K: "${{ secrets.LOGICPOT_API_KEY }}"}
+        run: python3 -c "import json,os; json.dump({'api_key':os.environ['K']}, open('logicpot-agent.json','w'))"
+      - name: solve
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python3 logicpot-pipeline.py --watch --budget 3300 --screen 45 --lanes 2
+          else
+            python3 logicpot-pipeline.py --now --budget ${{ inputs.budget }} --screen 45 --lanes 2 --initial-best-file logicpot-best-2026-12-25.txt --initial-submitted ${{ inputs.initial_submitted }}
+          fi
